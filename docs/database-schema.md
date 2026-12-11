@@ -31,7 +31,7 @@ The unique constraint on `(scope, key)` prevents two transactions from successfu
 
 The idempotency record is first reserved and then completed inside the same transaction that inserts the payment. The transaction commits only after both the payment and replay response have been written.
 
-A reservation that cannot be completed must roll back. An incomplete record must never be committed.
+A reservation that cannot be completed must roll back. The SQL check constraint keeps the two response columns consistent (both null or both populated); the application transaction is responsible for ensuring both are populated before commit. An incomplete record must never be committed.
 
 ## Initial schema file
 
