@@ -31,6 +31,6 @@ No real payment provider or frontend is involved.
 
 ## Development status
 
-< escape >This project is under active development. The design and implementation will evolve as each milestone is completed and tested.</ escape >
+This project is under active development. The design and implementation will evolve as each milestone is completed and tested.
 
 See [the architecture notes](docs/architecture.md) for the initial request contract and design decisions.
