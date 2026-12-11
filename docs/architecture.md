@@ -75,7 +75,7 @@ The response body and validation rules will be specified in the API contract bef
 
 A unique constraint on `(scope, key)` is the authority for duplicate-key coordination. An in-memory map is not sufficient because it cannot coordinate multiple processes or survive restarts.
 
-The exact SQL types, nullability, indexes, and retention strategy will be captured in the database schema before persistence code is added.
+The initial SQL types and constraints are defined in `database/schema.sql` and summarized in [the database schema notes](database-schema.md). Indexing and retention policies remain subject to review before production use.
 
 ## 5. Transaction and concurrency strategy
 
