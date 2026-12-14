@@ -31,10 +31,10 @@ export async function createPayment(
     await client.query("BEGIN");
 
     const reservation = await client.query<{ id: string }>(
-      \`INSERT INTO idempotency_records (scope, key, request_hash)
+      `INSERT INTO idempotency_records (scope, key, request_hash)
        VALUES ($1, $2, $3)
        ON CONFLICT (scope, key) DO NOTHING
-       RETURNING id\`,
+       RETURNING id`,
       [IDEMPOTENCY_SCOPE, input.key, input.requestHash]
     );
 
@@ -44,9 +44,9 @@ export async function createPayment(
         response_status: number | null;
         response_body: PaymentResponse | null;
       }>(
-        \`SELECT request_hash, response_status, response_body
+        `SELECT request_hash, response_status, response_body
          FROM idempotency_records
-         WHERE scope = $1 AND key = $2\`,
+         WHERE scope = $1 AND key = $2`,
         [IDEMPOTENCY_SCOPE, input.key]
       );
 
@@ -79,9 +79,9 @@ export async function createPayment(
       currency: string;
       created_at: Date;
     }>(
-      \`INSERT INTO payments (amount, currency)
+      `INSERT INTO payments (amount, currency)
        VALUES ($1, $2)
-       RETURNING id, amount, currency, created_at\`,
+       RETURNING id, amount, currency, created_at`,
       [input.amount, input.currency]
     );
 
@@ -94,16 +94,20 @@ export async function createPayment(
     };
 
     await client.query(
-      \`UPDATE idempotency_records
+      `UPDATE idempotency_records
        SET response_status = $1, response_body = $2::jsonb
-       WHERE id = $3\`,
+       WHERE id = $3`,
       [201, JSON.stringify(body), reservation.rows[0].id]
     );
 
     await client.query("COMMIT");
     return { kind: "created", status: 201, body };
   } catch (error) {
-    await client.query("ROLLBACK");
+    try {
+      await client.query("ROLLBACK");
+    } catch {
+      // Preserve the original transaction error.
+    }
     throw error;
   } finally {
     client.release();
