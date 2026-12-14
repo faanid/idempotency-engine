@@ -9,7 +9,7 @@
 | Header | Required | Description |
 | --- | --- | --- |
 | `Content-Type` | Yes | Must be `application/json` |
-| `Idempotency-Key` | Yes | Identifies one logical payment-creation request |
+| `Idempotency-Key` | Yes | Identifies one logical payment-creation request; maximum 255 UTF-8 bytes |
 
 ### Request body
 
@@ -20,9 +20,9 @@
 }
 ```
 
-- `amount`: positive integer in the smallest currency unit.
-- `currency`: three-letter currency code.
-- Unknown fields are rejected in the initial contract.
+- `amount`: positive safe integer in the smallest currency unit.
+- `currency`: three-letter uppercase currency code.
+- Unknown fields are rejected.
 
 ### Success response
 
@@ -37,11 +37,11 @@ First successful request: `201 Created`.
 }
 ```
 
-A retry using the same key and equivalent normalized payload receives the original status and response body. It does not create another payment.
+A retry using the same key and payload receives the original status and response body. The response includes `Idempotency-Replayed: true`. It does not create another payment.
 
 ### Conflict response
 
-Reusing a key with a different normalized payload returns `409 Conflict`.
+Reusing a key with a different payload returns `409 Conflict`.
 
 ```json
 {
@@ -52,26 +52,35 @@ Reusing a key with a different normalized payload returns `409 Conflict`.
 }
 ```
 
-### Validation response
+### Validation and errors
 
-A missing key, malformed JSON, or invalid payload returns `400 Bad Request`. The exact validation error shape will be finalized with the validation implementation.
+- Missing, blank, oversized, or invalid idempotency keys return `400`.
+- Invalid JSON and invalid payment payloads return `400`.
+- A non-JSON content type returns `415`.
+- Unknown routes return `404`.
+- Unexpected server errors return `500`.
 
-## Health check
+## Health
+
+### Liveness
 
 `GET /health`
 
 Returns `200 OK` when the HTTP process is running:
 
 ```json
-{
-  "status": "ok"
-}
+{ "status": "ok" }
 ```
 
-The health check does not yet verify database connectivity.
+### Readiness
+
+`GET /health/ready`
+
+Runs a database connectivity check. Returns `200` with `{"status":"ready"}` when PostgreSQL is reachable, otherwise `503` with `{"status":"not_ready"}`.
 
 ## Contract notes
 
 - The initial idempotency scope is `payments:create`.
-- Key length and allowed characters will be finalized before implementation.
-- Only the response status and JSON body are replayed in the first version. Header replay is intentionally deferred.
+- The request fingerprint is calculated from the validated amount and currency.
+- The response status and JSON body are replayed. Other response headers are not persisted.
+- Idempotency records currently have no automatic expiration or cleanup policy.
