@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - feature/idempotency-backend
+      - feature/idempotency-playground
 
 jobs:
   backend:
@@ -36,3 +37,13 @@ jobs:
       - run: npm run build
       - run: npm run db:migrate
       - run: npm test
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --prefix web
+      - run: npm run build --prefix web
