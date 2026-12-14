@@ -63,20 +63,32 @@ export default function App() {
     try {
       const response = await createPayment(requestKey, requestPayload);
       const duration = Math.round(performance.now() - startedAt);
-      const kind = hideResponse ? "lost" : classify(response);
+
+      if (hideResponse) {
+        return {
+          id: crypto.randomUUID(),
+          key: requestKey,
+          label,
+          kind: "lost",
+          status: null,
+          duration,
+          paymentId: null,
+          message: "The server processed the request, but its response was discarded.",
+          createdAt
+        };
+      }
+
       const body = response.body as { id?: string; error?: { message?: string } } | null;
 
       return {
         id: crypto.randomUUID(),
         key: requestKey,
         label,
-        kind,
+        kind: classify(response),
         status: response.status,
         duration,
         paymentId: body?.id ?? null,
-        message: hideResponse
-          ? "Server response intentionally discarded by the simulator."
-          : body?.error?.message ?? (response.replayed ? "Stored response replayed." : "Payment request processed."),
+        message: body?.error?.message ?? (response.replayed ? "Stored response replayed." : "Payment request processed."),
         createdAt
       };
     } catch (error) {
