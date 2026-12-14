@@ -132,27 +132,31 @@ describe("POST /payments", () => {
   });
 
   it("rolls back the key reservation when payment creation fails", async () => {
-    await database.query(\`
+    await database.query(`
       CREATE OR REPLACE FUNCTION reject_test_payment()
       RETURNS trigger AS $$
       BEGIN
         RAISE EXCEPTION 'test payment failure';
       END;
       $$ LANGUAGE plpgsql
-    \`);
-    await database.query(\`
+    `);
+    await database.query(`
       CREATE TRIGGER reject_test_payment_trigger
       BEFORE INSERT ON payments
       FOR EACH ROW EXECUTE FUNCTION reject_test_payment()
-    \`);
+    `);
 
-    const failed = await request(app)
-      .post("/payments")
-      .set("Idempotency-Key", "payment-rollback-1")
-      .send({ amount: 1800, currency: "USD" });
+    let failed;
 
-    await database.query("DROP TRIGGER reject_test_payment_trigger ON payments");
-    await database.query("DROP FUNCTION reject_test_payment()");
+    try {
+      failed = await request(app)
+        .post("/payments")
+        .set("Idempotency-Key", "payment-rollback-1")
+        .send({ amount: 1800, currency: "USD" });
+    } finally {
+      await database.query("DROP TRIGGER IF EXISTS reject_test_payment_trigger ON payments");
+      await database.query("DROP FUNCTION IF EXISTS reject_test_payment()");
+    }
 
     expect(failed.status).toBe(500);
 
