@@ -13,12 +13,12 @@ async function migrate(): Promise<void> {
 
   try {
     await client.query("BEGIN");
-    await client.query(\`
+    await client.query(`
       CREATE TABLE IF NOT EXISTS schema_migrations (
         name VARCHAR(255) PRIMARY KEY,
         applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       )
-    \`);
+    `);
 
     const migrationName = "001_initial_schema";
     const existing = await client.query(

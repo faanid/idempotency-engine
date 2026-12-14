@@ -4,7 +4,7 @@ import { closeDatabase } from "./infrastructure/database/pool.js";
 
 const port = Number(process.env.PORT ?? 3000);
 const server = app.listen(port, () => {
-  console.log(\`HTTP server listening on port \${port}\`);
+  console.log(`HTTP server listening on port ${port}`);
 });
 
 let shuttingDown = false;
@@ -15,7 +15,7 @@ async function shutdown(signal: string): Promise<void> {
   }
 
   shuttingDown = true;
-  console.log(\`\${signal} received. Shutting down.\`);
+  console.log(`${signal} received. Shutting down.`);
 
   server.close(async (error) => {
     try {
