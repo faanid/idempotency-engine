@@ -12,16 +12,17 @@ The backend is a TypeScript/Express API backed by PostgreSQL. The React playgrou
 - Reject reuse of a key with a different payload using `409 Conflict`.
 - Coordinate concurrent requests through a PostgreSQL unique constraint and transaction.
 - Explore these behaviors through an interactive React dashboard.
+- Run the complete stack as containers with Docker Compose.
 
 No real payment provider is connected.
 
 ## Stack
 
 - **Backend:** Node.js 22+, TypeScript, Express 5, PostgreSQL 16
-- **Frontend:** React 19, TypeScript, Vite 8
+- **Frontend:** React 19, TypeScript, Vite 8, Nginx
 - **Testing:** Vitest, Supertest, PostgreSQL integration tests
-- **Local infrastructure:** Docker Compose
-- **CI:** GitHub Actions for backend integration tests and frontend production build
+- **Infrastructure:** Docker, Docker Compose
+- **CI:** GitHub Actions for backend integration tests, frontend production build, and container image builds
 
 ## Project structure
 
@@ -43,40 +44,62 @@ tests/
   payments.integration.test.ts
 web/
   src/
-    api.ts
-    App.tsx
-    main.tsx
-    styles.css
-  index.html
-  package.json
-  vite.config.ts
+  Dockerfile
+  nginx.conf
+Dockerfile
+docker-compose.yml
 ```
 
-## Getting started
+## Run the complete application
 
-Requirements: Node.js 22+ and Docker Compose.
+Requirements: Docker Engine and Docker Compose v2.
 
-### 1. Start PostgreSQL
+From the repository root:
+
+```bash
+docker compose up --build -d
+```
+
+Open the playground at [http://localhost:8080](http://localhost:8080).
+
+The API is also available directly at [http://localhost:3000](http://localhost:3000), and its readiness endpoint is [http://localhost:3000/health/ready](http://localhost:3000/health/ready).
+
+Docker Compose starts PostgreSQL first, waits for its health check, starts the API and applies the database migration, then starts the Nginx frontend after the API becomes ready. Nginx serves the React build and proxies `/api/*` requests to the backend.
+
+Useful commands:
+
+```bash
+docker compose ps
+docker compose logs -f api
+docker compose logs -f web
+docker compose down
+```
+
+The PostgreSQL data is stored in the `postgres_data` named volume and survives container recreation. To remove the database volume and all stored demo data as well:
+
+```bash
+docker compose down -v
+```
+
+## Run in development mode
+
+Requirements: Node.js 22+ and Docker Compose v2.
+
+Start only PostgreSQL:
 
 ```bash
 cp .env.example .env
-docker compose up -d
+docker compose up -d postgres
 ```
 
-### 2. Start the backend
-
-From the repository root:
+Start the backend from the repository root:
 
 ```bash
 npm install
 npm run dev
 ```
 
-The API listens on `http://localhost:3000`. The readiness endpoint is `GET /health/ready`.
-
-### 3. Start the playground
-
-In a second terminal:
+Start the frontend in a second terminal:
 
 ```bash
 cd web
@@ -84,9 +107,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`. Vite proxies `/api` requests to the local backend, so the browser and API can communicate without adding permissive CORS settings to the server.
-
-For a production deployment, route the frontend's `/api` path to the backend through the hosting platform's reverse proxy.
+Open [http://localhost:5173](http://localhost:5173). Vite proxies browser requests from `/api` to the backend on port 3000.
 
 ## Playground scenarios
 

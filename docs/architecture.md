@@ -13,6 +13,7 @@ The service does not connect to a real payment provider.
 - **Application layer:** coordinates payment creation and idempotency handling.
 - **Persistence layer:** PostgreSQL stores payments and idempotency records.
 - **Frontend:** React and TypeScript provide scenario controls, request history, and session metrics.
+- **Web server:** Nginx serves the production frontend build and proxies API requests to Express.
 - **Test layer:** Vitest and Supertest verify HTTP behavior against PostgreSQL.
 
 The frontend is a simulator, not the source of idempotency guarantees. All duplicate prevention is enforced by the backend and database.
@@ -38,7 +39,7 @@ The reservation uses PostgreSQL conflict handling that waits for a competing unc
 
 The React application lives in `web/`. During local development, Vite proxies browser requests from `/api/*` to the Express server on port 3000 and strips the `/api` prefix. This avoids enabling broad cross-origin access on the API.
 
-In production, the hosting platform should route the same `/api` path to the backend through a same-origin reverse proxy.
+In the containerized stack, Nginx serves the static Vite build and routes `/api/*` to the API container. The API is also exposed on port 3000 for direct local testing.
 
 The playground supports:
 - A single payment request
@@ -50,13 +51,19 @@ The playground supports:
 
 The lost-response scenario intentionally discards the response after the server has completed processing. It does not abort the network request before the server commits.
 
-## 6. Non-goals and remaining production concerns
+## 6. Container startup
+
+Docker Compose starts PostgreSQL and waits for its health check before starting the API. The API applies the database migration during startup and exposes a readiness endpoint. The frontend container starts after the API is healthy.
+
+PostgreSQL data is stored in a named volume, so it remains available when containers are recreated. Removing the volume is an explicit destructive operation.
+
+## 7. Non-goals and remaining production concerns
 
 - Real payment-provider integration
 - Authentication and user accounts
 - Distributed cache or message broker
 - Idempotency-record retention and cleanup
 - Multi-region or cross-database coordination
-- Production deployment configuration and observability
+- Production secrets management, TLS termination, and external observability
 
 These concerns require separate design and testing before production use.
