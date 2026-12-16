@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 const apiUrl = process.env.API_URL ?? "http://localhost:3000";
 const webUrl = process.env.WEB_URL ?? "http://localhost:8080";
+const paymentsUrl = `${webUrl}/api/payments`;
 
 async function waitFor(url, label) {
   const deadline = Date.now() + 90_000;
@@ -28,8 +29,8 @@ async function main() {
   const page = await waitFor(webUrl, "Frontend");
   const html = await page.text();
 
-  if (!html.includes('id="root"')) {
-    throw new Error("Frontend response does not contain the application root.");
+  if (!html.includes('id="root"') || !html.includes("/assets/")) {
+    throw new Error("Frontend response does not contain the built application entry point.");
   }
   console.log("PASS frontend is served by Nginx");
 
@@ -39,7 +40,7 @@ async function main() {
   const key = `docker-smoke-${randomUUID()}`;
   const payload = { amount: 12500, currency: "EUR" };
 
-  const created = await fetch(`${apiUrl}/payments`, {
+  const created = await fetch(paymentsUrl, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -50,11 +51,11 @@ async function main() {
   const createdBody = await created.json();
 
   if (created.status !== 201 || !createdBody.id) {
-    throw new Error(`Payment creation failed: HTTP ${created.status}`);
+    throw new Error(`Payment creation through Nginx failed: HTTP ${created.status}`);
   }
-  console.log("PASS first request creates a payment");
+  console.log("PASS Nginx proxies payment creation to the API");
 
-  const replay = await fetch(`${apiUrl}/payments`, {
+  const replay = await fetch(paymentsUrl, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -71,9 +72,9 @@ async function main() {
   ) {
     throw new Error("Retry did not replay the original payment response.");
   }
-  console.log("PASS retry replays the original payment");
+  console.log("PASS retry replays the original payment through Nginx");
 
-  const conflict = await fetch(`${apiUrl}/payments`, {
+  const conflict = await fetch(paymentsUrl, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -89,7 +90,7 @@ async function main() {
   ) {
     throw new Error(`Payload mismatch was not rejected: HTTP ${conflict.status}`);
   }
-  console.log("PASS changed payload returns 409 Conflict");
+  console.log("PASS changed payload returns 409 Conflict through Nginx");
   console.log("Docker Compose end-to-end smoke test passed.");
 }
 
